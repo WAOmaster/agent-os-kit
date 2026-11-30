@@ -10,13 +10,13 @@ It **adapts to where it's installed.** It looks at your machine (which agents, t
 
 **Claude Code (plugin):**
 ```
-/plugin marketplace add <owner>/agent-os-kit
+/plugin marketplace add WAOmaster/agent-os-kit
 /plugin install agent-os@agent-os-kit
 ```
 
 **Codex, Antigravity, or all three (clone + installer):**
 ```
-git clone https://github.com/<owner>/agent-os-kit
+git clone https://github.com/WAOmaster/agent-os-kit
 cd agent-os-kit
 ./install.sh          # macOS / Linux / WSL
 .\install.ps1         # Windows PowerShell
