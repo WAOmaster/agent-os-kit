@@ -39,8 +39,11 @@ del os.environ["AGENT_OS_NO_UPDATE_CHECK"]
 # a plugin install under a custom CLAUDE_CONFIG_DIR is still a plugin install
 real_kit = uc.common.KIT
 uc.common.KIT = Path("/x/cfg/plugins/cache/agent-os-kit/agent-os/0.1.0")
-assert uc.install_kind() == "plugin" and "/plugin marketplace update" in uc.notice("0.1.0", "0.2.0")
+assert uc.install_kind() == "plugin"
 uc.common.KIT = real_kit
+real_kind, uc.install_kind = uc.install_kind, lambda: "plugin"
+assert "/plugin marketplace update" in uc.notice("0.1.0", "0.2.0")
+uc.install_kind = real_kind
 
 # hook mode: no network and a broken cache must still exit 0 quickly, printing nothing
 uc.CACHE.write_text("not json")
