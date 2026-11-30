@@ -10,10 +10,11 @@
   aos dispatch <brief> [...]      send a brief to a worker (project = this folder; see `aos dispatch -h`)
   aos usage                       tokens per engine from ~/.agent-os/usage.jsonl
   aos install [--yes] [--hosts claude,codex,agy]   put `aos` on PATH and the skills where each agent host finds them
+  aos update [--check] [--yes]    newer kit published? --check only looks; otherwise previews, then --yes updates
   aos check                       run the kit's self-tests
   aos root                        print where the kit lives
 
-Features: memory, rules, workers, quality, secret-guard, agents.
+Features: memory, rules, workers, quality, secret-guard, update-check, agents.
 """
 import json
 import os
@@ -28,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
 import envscan
 import features
+import update_check
 
 KIT_MARK = "<!-- agent-os-kit -->"
 
@@ -267,8 +269,50 @@ def check() -> int:
     return 1 if failed else 0
 
 
+def update(args: list[str]) -> int:
+    """Check, then (git installs) pull and refresh the copied skills. Never runs without --yes."""
+    yes = flag(args, "--yes")
+    local, latest = update_check.check(force=True)
+    if not update_check.newer(latest, local):
+        print(f"Agent OS {local} is up to date." if latest else
+              f"Agent OS {local}; could not reach the update source (offline, or not published yet).")
+        return 0
+    kind = update_check.install_kind()
+    print(f"Agent OS {local} -> {latest} is available.")
+    if flag(args, "--check"):
+        return 0
+    if kind != "git":
+        print(update_check.notice(local, latest).split("To update, ", 1)[1])
+        return 0
+    kit = str(common.KIT)
+    if subprocess.run(["git", "-C", kit, "fetch", "-q", "origin"]).returncode:
+        print("Could not fetch the update (network?). Nothing changed.")
+        return 1
+    if subprocess.run(["git", "-C", kit, "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
+        print(f"The kit folder {kit} has local edits; update it by hand (git pull) so they are not lost.")
+        return 1
+    print("What changed:")
+    subprocess.run(["git", "-C", kit, "log", "--oneline", "HEAD..@{u}"])
+    if not yes:
+        print("\nRe-run with --yes to update (git pull --ff-only, then refresh the skills each agent host uses).")
+        return 0
+    if subprocess.run(["git", "-C", kit, "pull", "--ff-only", "-q"]).returncode:
+        print("Update failed (the kit's history diverged). Nothing changed.")
+        return 1
+    subprocess.run([sys.executable, str(common.KIT / "scripts" / "aos.py"), "install", "--yes"])
+    print("Updated. In each project with the rules feature, run `aos enable rules --yes` to refresh its block.")
+    return 0
+
+
 def main() -> int:
     cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("help", [])
+    if cmd not in ("update", "check", "help", "-h", "--help"):
+        try:   # once a day at most, silent on failure
+            local, latest = update_check.check()
+            if update_check.newer(latest, local):
+                print(f"[{update_check.notice(local, latest)}]\n", file=sys.stderr)
+        except Exception:
+            pass
     as_json = flag(args, "--json")
     if cmd == "onboard":
         return onboard(as_json)
@@ -298,6 +342,8 @@ def main() -> int:
         return usage()
     if cmd == "install":
         return install(args)
+    if cmd == "update":
+        return update(args)
     if cmd == "check":
         return check()
     if cmd == "root":

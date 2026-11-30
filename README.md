@@ -34,6 +34,7 @@ Open your agent inside any project and say **"set up agent os"**. It runs `aos o
 | `workers` | `aos dispatch`: send a brief to a cheaper engine; it's checked by your test command, refused if it holds a key, and recorded |
 | `quality` | Quality and security checklists plus a domain pack (web, mobile app, automation) in `.agent-os/knowledge/` |
 | `secret-guard` | A git pre-commit hook that blocks commits containing API keys |
+| `update-check` | Git hooks that check once a day for a newer Agent OS, so your agent can suggest updating |
 | `agents` | Six prebuilt Antigravity agents: developer, fixer, tester, researcher, scraper, lead |
 
 Then say "plan a feature", "keep building", "status", "research X", "improve the OS" or "compliance check". Each is a skill.
@@ -46,6 +47,7 @@ aos enable memory rules     preview the changes; add --yes to apply
 aos disable rules --yes     remove only what Agent OS added
 aos engines --apply         switch on the engines this machine can run
 aos dispatch brief.md --tier cheap --verify "npm test"
+aos update                  newer kit published? shows what changed, then --yes updates
 aos usage                   tokens per engine
 aos check                   self-tests
 ```
@@ -69,6 +71,14 @@ API keys live only in `~/.agent-os/secrets.env`, which you fill in yourself. Tha
 - **Private material stays off free clouds.** `--private`, or a word from `~/.agent-os/private-markers.txt`, refuses free cloud engines (they may train on prompts).
 - **Workers can't push.** Network `git push` is blocked for CLI workers.
 - **A silent failure is still a failure.** A worker that exits 0 but changed nothing counts as failed, and so does one whose check fails.
+
+## Updates
+Your agent tells you when a new version is out, and never updates without your yes. The check uses **no AI**: a small script downloads this repo's `VERSION` file (nothing about you is sent), at most once a day, with a 2-second timeout. Three things run it:
+- the Claude Code plugin, at the start of each session;
+- the `update-check` git hooks, after `git pull` or a branch switch;
+- any `aos` command.
+
+To update: `aos update` for git installs, or `/plugin marketplace update agent-os-kit` in Claude Code. To turn the check off, set `AGENT_OS_NO_UPDATE_CHECK=1`.
 
 ## Layout
 ```

@@ -29,6 +29,7 @@ In plain English and briefly: what the project is, what the machine can already 
 | `workers` | `aos dispatch`: tasks go to cheaper engines, are checked by a command, and every run is recorded |
 | `quality` | Quality and security checklists plus the matching domain pack, copied into `.agent-os/knowledge/` |
 | `secret-guard` | A pre-commit hook that blocks commits containing API keys |
+| `update-check` | Git hooks that check once a day (no AI) for a newer Agent OS, so you can suggest it |
 | `agents` | Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead) |
 
 ## 3. Apply what they chose
@@ -36,6 +37,8 @@ In plain English and briefly: what the project is, what the machine can already 
 2. Only after they agree, run it again with `--yes`. If the detected test command is wrong, pass `--verify "<cmd>"`.
 3. `workers` needs at least one engine: run `aos engines --apply`, show the preview, then `--yes`. For each missing engine the user wants, give its setup line from `aos doctor` (install command, sign-in, or where to get the key). **Keys go only in `~/.agent-os/secrets.env`, typed by the user. Never ask them to paste a key into the chat, and never write one yourself.** Re-run `aos engines --apply` after they add one. `doctor` only sees that a CLI is installed, not that it is signed in: before relying on an engine, run `aos engines --test <name>` (one tiny call) and fix any sign-in it reveals.
 4. Offer `aos install` (preview, then `--yes`): puts `aos` on PATH and copies the skills to every installed agent host (Claude Code, Codex, Antigravity).
+
+**Updates:** when a session-start message, a git hook or `aos` says an update is available, tell the user in one line and offer it. `aos update` shows what changed; run it with `--yes` only after they agree. Plugin installs update with `/plugin marketplace update agent-os-kit`.
 
 To turn something off: `aos disable <feature>` (preview, then `--yes`). It removes only what Agent OS added, and the user's notes in `.agent-os/` are kept.
 

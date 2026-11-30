@@ -16,6 +16,8 @@ import envscan
 
 START, END = "<!-- agent-os:start -->", "<!-- agent-os:end -->"
 HOOK_TAG = "# agent-os secret-guard"
+UPDATE_TAG = "# agent-os update-check"
+UPDATE_HOOKS = ("post-merge", "post-checkout")
 
 FEATURES = {
     "memory": "Project memory: STATE / decisions / lessons notes the agent reads and updates each session",
@@ -23,6 +25,7 @@ FEATURES = {
     "workers": "Send tasks to cheaper worker engines, with automatic checks and a record of every run",
     "quality": "Quality and security checklists (plus a domain pack when one fits) the agent reviews against",
     "secret-guard": "Git pre-commit hook that blocks commits containing API keys",
+    "update-check": "Git hooks that check once a day (no AI) for a newer Agent OS and tell the agent to suggest it",
     "agents": "Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead)",
 }
 
@@ -52,6 +55,14 @@ def availability(feature: str, root: Path, scan: dict) -> tuple[bool, str]:
         if hook.is_file() and HOOK_TAG not in hook.read_text(encoding="utf-8", errors="replace"):
             return False, "this repo already has its own pre-commit hook (left alone)"
         return True, ""
+    if feature == "update-check":
+        if not scan["is_git"]:
+            return False, "not a git repository"
+        for name in UPDATE_HOOKS:
+            hook = root / ".git" / "hooks" / name
+            if hook.is_file() and UPDATE_TAG not in hook.read_text(encoding="utf-8", errors="replace"):
+                return False, f"this repo already has its own {name} hook (left alone)"
+        return True, ""
     if feature == "agents":
         return (bool(shutil.which("agy")), "" if shutil.which("agy") else "Antigravity (agy) is not installed")
     return True, ""
@@ -63,6 +74,8 @@ def recommended(scan: dict, doctor: dict) -> list[str]:
         rec.append("workers")
     if scan["is_git"] and not scan["pre_commit_hook"]:
         rec.append("secret-guard")
+    if availability("update-check", Path(scan["root"]), scan)[0]:
+        rec.append("update-check")
     return rec
 
 
@@ -204,6 +217,20 @@ def plan_changes(root: Path, enable: list[str], disable: list[str], *, host: str
         plan.add(f"create git hook {hook.relative_to(root).as_posix()} (not committed; this machine only)", install_hook)
     if "secret-guard" in disable and hook.is_file() and HOOK_TAG in hook.read_text(encoding="utf-8", errors="replace"):
         plan.add("remove the secret-guard git hook", hook.unlink)
+
+    checker = (common.KIT / "scripts" / "update_check.py").as_posix()
+    for name in UPDATE_HOOKS:
+        uhook = root / ".git" / "hooks" / name
+        if "update-check" in enable:
+            body = (f'#!/bin/sh\n{UPDATE_TAG}\n(python3 "{checker}" --hook 2>/dev/null || '
+                    f'python "{checker}" --hook) || true\n')
+
+            def put(h=uhook, b=body):
+                write(h, b)()
+                h.chmod(0o755)
+            plan.add(f"create git hook .git/hooks/{name} (update check after pull / branch switch; this machine only)", put)
+        if "update-check" in disable and uhook.is_file() and UPDATE_TAG in uhook.read_text(encoding="utf-8", errors="replace"):
+            plan.add(f"remove the update-check git hook {name}", uhook.unlink)
 
     reg = Path.home() / ".gemini" / "config" / "agents.json"
     agents_path = (common.KIT / "agents").as_posix()
