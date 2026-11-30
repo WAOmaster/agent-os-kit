@@ -1,0 +1,49 @@
+---
+name: agent-os
+description: Set up and run the Agent OS (supervisor/worker system) in the current project - check the machine and codebase, explain what was found, and switch on only the features the user agrees to (memory, rules, cheap worker engines, quality gate, secret guard, prebuilt agents); guide them through any missing install, sign-in or API key. Use when the user says agent os, set up agent os, onboard, enable or disable an agent os feature, aos doctor, or asks what this machine can use for workers.
+---
+<!-- agent-os-kit -->
+
+# Agent OS: onboard and manage
+
+The Agent OS makes you the **Supervisor**: you plan, brief, review and gate quality, and cheaper **worker** engines write bulk code. It adapts to the machine and codebase it finds, and **nothing changes without the user's yes**.
+
+## 0. Find the `aos` command
+Run `aos root`. If it is not found, the kit is two folders above this SKILL.md (`<kit>/skills/agent-os/SKILL.md`): use `python "<kit>/scripts/aos.py"` in place of `aos` below, and offer `aos install` (step 4) so it is on PATH next time. Python 3.10+ is required. If Python is missing, tell the user to install it from python.org and stop.
+
+## 1. Look (changes nothing)
+Run `aos onboard` in the project root. It reports:
+- **Machine:** which agent host you are in, which hosts and tools are installed, which worker engines are ready, and the exact install, sign-in or key step for each one that is not.
+- **Codebase:** languages, test/build commands, CI, existing agent instruction files, any committed `.env` files, and which domain pack fits.
+- **Features:** each one marked `on`, `recommended`, `available` or `unavailable (reason)`.
+
+Also read the README and the main entry points yourself (a few files, not a sweep), so your summary is about *this* project, not just counts.
+
+## 2. Explain, then ask
+In plain English and briefly: what the project is, what the machine can already do, and what each recommended feature would add. Warn about real risks you saw (an `.env` file tracked in git, no tests, no CI). Then ask the user which features to switch on (AskUserQuestion with multiSelect where available), with the recommended ones listed first:
+
+| Feature | What the user gets |
+|---|---|
+| `memory` | `.agent-os/STATE.md`, `decisions.md`, `lessons.md`, so work carries over between sessions |
+| `rules` | A marked, removable Agent OS block in this project's `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` |
+| `workers` | `aos dispatch`: tasks go to cheaper engines, are checked by a command, and every run is recorded |
+| `quality` | Quality and security checklists plus the matching domain pack, copied into `.agent-os/knowledge/` |
+| `secret-guard` | A pre-commit hook that blocks commits containing API keys |
+| `agents` | Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead) |
+
+## 3. Apply what they chose
+1. Run `aos enable <features>` **without** `--yes` and show the user the list of changes it prints.
+2. Only after they agree, run it again with `--yes`. If the detected test command is wrong, pass `--verify "<cmd>"`.
+3. `workers` needs at least one engine: run `aos engines --apply`, show the preview, then `--yes`. For each missing engine the user wants, give its setup line from `aos doctor` (install command, sign-in, or where to get the key). **Keys go only in `~/.agent-os/secrets.env`, typed by the user. Never ask them to paste a key into the chat, and never write one yourself.** Re-run `aos engines --apply` after they add one. `doctor` only sees that a CLI is installed, not that it is signed in: before relying on an engine, run `aos engines --test <name>` (one tiny call) and fix any sign-in it reveals.
+4. Offer `aos install` (preview, then `--yes`): puts `aos` on PATH and copies the skills to every installed agent host (Claude Code, Codex, Antigravity).
+
+To turn something off: `aos disable <feature>` (preview, then `--yes`). It removes only what Agent OS added, and the user's notes in `.agent-os/` are kept.
+
+## 4. Improve the project (also with consent)
+After onboarding, offer up to three concrete improvements from what you saw: a missing test command, a missing `.env.example`, a CI file, a tracked secret to rotate. Each one is a separate yes.
+
+## Rules
+- Never switch on a feature, edit an instruction file, or install anything without an explicit yes in this conversation.
+- Never read or print the contents of `secrets.env` or any `.env`; only check whether a key name is set (`aos doctor` does this).
+- If `memory` is on, write a dated line to `.agent-os/decisions.md` saying which features were chosen and why.
+- End by telling the user what is now on, what they can say next ("plan a feature" → `aos-new-project`, "keep building" → `aos-work`, "status" → `aos-status`), and anything still waiting on them.

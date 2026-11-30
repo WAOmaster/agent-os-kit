@@ -1,0 +1,87 @@
+# Agent OS Kit
+
+A supervisor/worker operating system for coding agents. It works in **Claude Code**, **OpenAI Codex** and **Google Antigravity**.
+
+Your main agent becomes the **Supervisor**: it plans, writes short briefs, reviews diffs and gates quality. Cheaper **worker** engines (another CLI agent, a free API, a local model) do the bulk coding. Every worker run is checked by a command you trust, and recorded so the system can learn from its failures.
+
+It **adapts to where it's installed.** It looks at your machine (which agents, tools and API keys you have) and your codebase (languages, test command, CI, existing agent instructions), then recommends features. **Nothing is switched on without your yes**, and everything it adds can be removed cleanly.
+
+## Install
+
+**Claude Code (plugin):**
+```
+/plugin marketplace add <owner>/agent-os-kit
+/plugin install agent-os@agent-os-kit
+```
+
+**Codex, Antigravity, or all three (clone + installer):**
+```
+git clone https://github.com/<owner>/agent-os-kit
+cd agent-os-kit
+./install.sh          # macOS / Linux / WSL
+.\install.ps1         # Windows PowerShell
+```
+The installer shows what it will write (the `aos` command on your PATH, plus the skills for each agent host it finds) and asks before writing anything. Requires Python 3.10+ and git. No other dependencies.
+
+## Use
+
+Open your agent inside any project and say **"set up agent os"**. It runs `aos onboard`, explains what it found, and asks which features you want:
+
+| Feature | What you get |
+|---|---|
+| `memory` | `.agent-os/STATE.md`, `decisions.md`, `lessons.md`: work carries over between sessions |
+| `rules` | A marked, removable Agent OS block in the project's `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` |
+| `workers` | `aos dispatch`: send a brief to a cheaper engine; it's checked by your test command, refused if it holds a key, and recorded |
+| `quality` | Quality and security checklists plus a domain pack (web, mobile app, automation) in `.agent-os/knowledge/` |
+| `secret-guard` | A git pre-commit hook that blocks commits containing API keys |
+| `agents` | Six prebuilt Antigravity agents: developer, fixer, tester, researcher, scraper, lead |
+
+Then say "plan a feature", "keep building", "status", "research X", "improve the OS" or "compliance check". Each is a skill.
+
+### The `aos` command
+```
+aos onboard                 machine + codebase report and feature recommendations (changes nothing)
+aos doctor                  which engines can work here, and how to add the rest
+aos enable memory rules     preview the changes; add --yes to apply
+aos disable rules --yes     remove only what Agent OS added
+aos engines --apply         switch on the engines this machine can run
+aos dispatch brief.md --tier cheap --verify "npm test"
+aos usage                   tokens per engine
+aos check                   self-tests
+```
+
+## Worker engines
+
+All are optional. `aos doctor` tells you which ones are ready and the exact step for each one that isn't.
+
+| Engine | Edits files | Cost | Needs |
+|---|---|---|---|
+| claude, codex, agy (Antigravity), qwen | yes | your subscription / quota / free | the CLI installed and signed in |
+| ollama | text | free, local, private | Ollama running |
+| groq, gemini, openrouter, nim | text | free tiers | an API key |
+| anthropic | text | paid | an API key |
+
+API keys live only in `~/.agent-os/secrets.env`, which you fill in yourself. That file is never inside a repo. The kit only checks whether a key *name* is set; it never prints a value.
+
+## Safety built in
+- **Previews before changes.** Every command that writes shows the list of changes first and needs `--yes`.
+- **No keys leave by accident.** A brief containing a key is refused. Workers don't inherit key or token environment variables. Run records mask keys.
+- **Private material stays off free clouds.** `--private`, or a word from `~/.agent-os/private-markers.txt`, refuses free cloud engines (they may train on prompts).
+- **Workers can't push.** Network `git push` is blocked for CLI workers.
+- **A silent failure is still a failure.** A worker that exits 0 but changed nothing counts as failed, and so does one whose check fails.
+
+## Layout
+```
+scripts/    aos.py (command), dispatch.py, envscan.py, features.py, secret_scan.py, runlog.py
+skills/     agent-os, aos-work, aos-new-project, aos-status, aos-research, aos-new-domain,
+            aos-new-skill, aos-improve, aos-consolidate, aos-compliance-check
+knowledge/  core checklists, brief template, roles; domain packs
+agents/     prebuilt Antigravity agents
+config/     engines.template.json (every engine off until `aos engines --apply`)
+rules/      the Agent OS block added to instruction files
+```
+
+## Contributing
+Run `python scripts/aos.py check` before a pull request. `tests/test_no_leaks.py` fails on any key, personal path or email in the repo. Maintainers also run it with `AGENT_OS_LEAK_MARKERS=<a private word list kept outside the repo>`.
+
+MIT licence.

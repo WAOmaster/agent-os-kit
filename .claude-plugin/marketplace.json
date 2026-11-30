@@ -1,0 +1,15 @@
+{
+  "name": "agent-os-kit",
+  "description": "Agent OS: a supervisor/worker operating system for Claude Code, Codex and Antigravity.",
+  "owner": {
+    "name": "Agent OS Kit contributors"
+  },
+  "plugins": [
+    {
+      "name": "agent-os",
+      "source": "./",
+      "description": "Supervisor/worker operating system for coding agents, adapted to your machine and codebase.",
+      "category": "development"
+    }
+  ]
+}

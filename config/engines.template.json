@@ -1,0 +1,80 @@
+{
+  "_schema": "Engine registry. `aos engines --apply` copies this to ~/.agent-os/engines.json and switches on only engines whose `requires` are met. Placeholders: {brief} prompt text, {brief_file}, {model}, {project}, {timeout} minutes, {agent}. ${NAME} reads ~/.agent-os/secrets.env or the environment. type: cli | http_openai. edits_files false = text only. cost: free | subscription | quota | paid. model_args are added only when a model is chosen; tiers map --tier to a model. Model names change often: check them with the engine's own model list and edit your copy.",
+  "default": "",
+  "engines": {
+    "claude": {
+      "type": "cli", "exe": "claude", "args": ["-p", "{brief}"], "model_args": ["--model", "{model}"],
+      "cwd": "{project}", "edits_files": true, "enabled": false, "cost": "subscription",
+      "tiers": {"cheap": "haiku", "standard": "sonnet", "hard": "opus"},
+      "requires": {"exe": "claude"},
+      "setup": "Install Claude Code (npm install -g @anthropic-ai/claude-code), then run `claude` once to sign in.",
+      "url": "https://code.claude.com/docs"
+    },
+    "codex": {
+      "type": "cli", "exe": "codex", "args": ["exec", "--full-auto", "{brief}"], "model_args": ["--model", "{model}"],
+      "cwd": "{project}", "edits_files": true, "enabled": false, "cost": "subscription",
+      "requires": {"exe": "codex"},
+      "setup": "Install Codex CLI (npm install -g @openai/codex), then run `codex login`.",
+      "url": "https://developers.openai.com/codex/cli"
+    },
+    "agy": {
+      "type": "cli", "exe": "agy",
+      "args": ["-p", "{brief}", "--mode", "accept-edits", "--dangerously-skip-permissions", "--add-dir", "{project}", "--print-timeout", "{timeout}m"],
+      "model_args": ["--model", "{model}"], "agent_args": ["--agent", "{agent}"],
+      "edits_files": true, "enabled": false, "cost": "quota",
+      "tiers": {"cheap": "gemini-3.8-flash-low", "standard": "gemini-3.8-flash-high", "hard": "claude-opus-4-6-thinking"},
+      "requires": {"exe": "agy"},
+      "setup": "Install Google Antigravity, then run `agy` once and sign in. Run `agy models` and put your account's model names in tiers.",
+      "url": "https://antigravity.google"
+    },
+    "qwen": {
+      "type": "cli", "exe": "qwen", "args": ["--approval-mode", "yolo", "{brief}"], "model_args": ["-m", "{model}"],
+      "cwd": "{project}", "edits_files": true, "enabled": false, "cost": "free",
+      "requires": {"exe": "qwen"},
+      "setup": "Install Qwen Code (npm install -g @qwen-code/qwen-code) and run `qwen` once to pick a provider. Free but slow.",
+      "url": "https://github.com/QwenLM/qwen-code"
+    },
+    "ollama": {
+      "type": "http_openai", "base_url": "http://localhost:11434/v1", "api_key": "ollama",
+      "edits_files": false, "enabled": false, "cost": "free", "default_model": "qwen2.5-coder:7b",
+      "requires": {"url": "http://localhost:11434/api/tags"},
+      "setup": "Install Ollama, then `ollama pull qwen2.5-coder:7b`. Runs on your own machine: safe for private material.",
+      "url": "https://ollama.com/download"
+    },
+    "groq": {
+      "type": "http_openai", "base_url": "https://api.groq.com/openai/v1", "api_key": "${GROQ_API_KEY}",
+      "edits_files": false, "enabled": false, "cost": "free", "default_model": "openai/gpt-oss-120b", "max_tokens": 8192,
+      "requires": {"secret": "GROQ_API_KEY"},
+      "setup": "Free key at console.groq.com/keys; add GROQ_API_KEY=... to ~/.agent-os/secrets.env. Free tiers may keep prompts.",
+      "url": "https://console.groq.com/keys"
+    },
+    "gemini": {
+      "type": "http_openai", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "api_key": "${GEMINI_API_KEY}",
+      "edits_files": false, "enabled": false, "cost": "free", "default_model": "gemini-2.5-flash", "max_tokens": 8192,
+      "requires": {"secret": "GEMINI_API_KEY"},
+      "setup": "Free key at aistudio.google.com/apikey; add GEMINI_API_KEY=... to ~/.agent-os/secrets.env. Good for long inputs.",
+      "url": "https://aistudio.google.com/apikey"
+    },
+    "openrouter": {
+      "type": "http_openai", "base_url": "https://openrouter.ai/api/v1", "api_key": "${OPENROUTER_API_KEY}",
+      "edits_files": false, "enabled": false, "cost": "free", "default_model": "openrouter/auto", "max_tokens": 8192,
+      "requires": {"secret": "OPENROUTER_API_KEY"},
+      "setup": "Key at openrouter.ai/keys; add OPENROUTER_API_KEY=... to ~/.agent-os/secrets.env. Free models are rate-limited.",
+      "url": "https://openrouter.ai/keys"
+    },
+    "nim": {
+      "type": "http_openai", "base_url": "https://integrate.api.nvidia.com/v1", "api_key": "${NVIDIA_API_KEY}",
+      "edits_files": false, "enabled": false, "cost": "free", "default_model": "meta/llama-3.3-70b-instruct", "max_tokens": 4096,
+      "requires": {"secret": "NVIDIA_API_KEY"},
+      "setup": "Free key at build.nvidia.com; add NVIDIA_API_KEY=... to ~/.agent-os/secrets.env.",
+      "url": "https://build.nvidia.com"
+    },
+    "anthropic": {
+      "type": "http_openai", "base_url": "https://api.anthropic.com/v1", "api_key": "${ANTHROPIC_API_KEY}",
+      "edits_files": false, "enabled": false, "cost": "paid", "default_model": "claude-haiku-4-5", "max_tokens": 8192,
+      "requires": {"secret": "ANTHROPIC_API_KEY"},
+      "setup": "Paid key at console.anthropic.com; add ANTHROPIC_API_KEY=... to ~/.agent-os/secrets.env. Use for private text work.",
+      "url": "https://console.anthropic.com"
+    }
+  }
+}

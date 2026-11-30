@@ -1,0 +1,263 @@
+"""Opt-in features. Every change is shown first; nothing is written without --yes.
+
+Features never overwrite a user's file: instruction files get a marked block that can be removed
+cleanly, an existing git hook is left alone, and disabling keeps the user's notes.
+"""
+import json
+import re
+import shutil
+import sys
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common
+import envscan
+
+START, END = "<!-- agent-os:start -->", "<!-- agent-os:end -->"
+HOOK_TAG = "# agent-os secret-guard"
+
+FEATURES = {
+    "memory": "Project memory: STATE / decisions / lessons notes the agent reads and updates each session",
+    "rules": "Agent OS rules added to this project's agent instruction file (CLAUDE.md / AGENTS.md / GEMINI.md)",
+    "workers": "Send tasks to cheaper worker engines, with automatic checks and a record of every run",
+    "quality": "Quality and security checklists (plus a domain pack when one fits) the agent reviews against",
+    "secret-guard": "Git pre-commit hook that blocks commits containing API keys",
+    "agents": "Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead)",
+}
+
+
+class Plan:
+    """A list of file changes that can be printed (preview) or applied."""
+
+    def __init__(self):
+        self.steps, self.blocked = [], []
+
+    def add(self, desc: str, fn):
+        self.steps.append((desc, fn))
+
+    def block(self, reason: str):
+        self.blocked.append(reason)
+
+
+def availability(feature: str, root: Path, scan: dict) -> tuple[bool, str]:
+    if feature == "workers":
+        reg = common.load_registry()
+        on = [n for n, e in reg.get("engines", {}).items() if e.get("enabled")]
+        return (bool(on), f"engines on: {', '.join(on)}" if on else "no engine set up yet: run `aos engines --apply`")
+    if feature == "secret-guard":
+        if not scan["is_git"]:
+            return False, "not a git repository"
+        hook = root / ".git" / "hooks" / "pre-commit"
+        if hook.is_file() and HOOK_TAG not in hook.read_text(encoding="utf-8", errors="replace"):
+            return False, "this repo already has its own pre-commit hook (left alone)"
+        return True, ""
+    if feature == "agents":
+        return (bool(shutil.which("agy")), "" if shutil.which("agy") else "Antigravity (agy) is not installed")
+    return True, ""
+
+
+def recommended(scan: dict, doctor: dict) -> list[str]:
+    rec = ["memory", "rules", "quality"]
+    if any(e["ready"] for e in doctor["engines"].values()):
+        rec.append("workers")
+    if scan["is_git"] and not scan["pre_commit_hook"]:
+        rec.append("secret-guard")
+    return rec
+
+
+# --------------------------------------------------------------------------- helpers
+def write(path: Path, text: str):
+    def fn():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return fn
+
+
+def save_features(root: Path, data: dict):
+    return write(common.project_dir(root) / "features.json", json.dumps(data, indent=2) + "\n")
+
+
+def profile(scan: dict) -> str:
+    parts = [", ".join(scan["languages"]) or "no source files yet"]
+    if scan["commands"]:
+        parts.append("commands: " + "; ".join(f"{k} `{v}`" for k, v in scan["commands"].items()))
+    if scan["ci"]:
+        parts.append(f"CI: {scan['ci'][0]}")
+    if scan["domain"]:
+        parts.append(f"domain pack: {scan['domain']}")
+    return " · ".join(parts)
+
+
+def rules_block(root: Path, enabled: list[str], scan: dict, verify: str) -> str:
+    text = (common.KIT / "rules" / "agent-os-rules.md").read_text(encoding="utf-8")
+    for name in FEATURES:
+        pat = re.compile(rf"<!-- if:{re.escape(name)} -->\n(.*?)<!-- endif -->\n?", re.S)
+        text = pat.sub(lambda m: m.group(1) if name in enabled else "", text)
+    domain = scan["domain"]
+    gate = f" and `.agent-os/knowledge/{domain}/quality.md`" if domain and "quality" in enabled else ""
+    text = (text.replace("{profile}", profile(scan)).replace("{verify}", verify or "none set")
+            .replace("{domain_gate}", gate))
+    return f"{START}\n{text.strip()}\n{END}\n"
+
+
+def rules_targets(root: Path, scan: dict, host: str) -> list[Path]:
+    existing = [root / f for f in ("CLAUDE.md", "AGENTS.md", "GEMINI.md") if (root / f).is_file()]
+    if existing:
+        return existing
+    return [root / envscan.HOSTS.get(host, {"rules": "AGENTS.md"})["rules"]]
+
+
+def put_block(path: Path, block: str):
+    def fn():
+        old = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if START in old and END in old:
+            new = old[:old.index(START)] + block + old[old.index(END) + len(END):].lstrip("\n")
+        else:
+            new = (old.rstrip() + "\n\n" if old.strip() else "") + block
+        path.write_text(new, encoding="utf-8")
+    return fn
+
+
+def drop_block(path: Path):
+    def fn():
+        old = path.read_text(encoding="utf-8")
+        new = (old[:old.index(START)].rstrip() + "\n" + old[old.index(END) + len(END):].lstrip("\n")).strip()
+        path.write_text(new + "\n" if new else "", encoding="utf-8")
+    return fn
+
+
+def gitignore_line(root: Path, line: str):
+    def fn():
+        gi = root / ".gitignore"
+        old = gi.read_text(encoding="utf-8") if gi.is_file() else ""
+        if line not in old.splitlines():
+            gi.write_text(old + ("" if old.endswith("\n") or not old else "\n") + line + "\n", encoding="utf-8")
+    return fn
+
+
+# --------------------------------------------------------------------------- planning
+def plan_changes(root: Path, enable: list[str], disable: list[str], *, host: str = "", verify: str | None = None,
+                 rules_files: list[Path] | None = None) -> Plan:
+    plan = Plan()
+    scan = envscan.scan(root)
+    feats = dict(scan["features"])
+    enabled = [f for f in feats.get("enabled", []) if f not in disable]
+    local = common.project_dir(root)
+    host = host or envscan.current_host()
+
+    for f in enable + disable:
+        if f not in FEATURES:
+            plan.block(f"unknown feature {f!r}; choose from: {', '.join(FEATURES)}")
+    for f in enable:
+        if f in FEATURES and f not in enabled:
+            ok, why = availability(f, root, scan)
+            if not ok:
+                plan.block(f"{f}: {why}")
+            else:
+                enabled.append(f)
+    if plan.blocked:
+        return plan
+
+    if "memory" in enable:
+        today = date.today().isoformat()
+        seeds = {
+            "STATE.md": f"# Project state\n\n> Read first each session. One line per item; keep it under a page.\n\n"
+                        f"**Profile ({today}):** {profile(scan)}\n\n## In flight\n\n| Item | Status / next action |\n|---|---|\n",
+            "decisions.md": "# Decisions\n\nAppend, dated: what was decided and why.\n",
+            "lessons.md": "# Lessons\n\nAppend, dated: what failed, why, and the fix. Read before similar tasks.\n",
+        }
+        for name, text in seeds.items():
+            if not (local / name).exists():
+                plan.add(f"create .agent-os/{name}", write(local / name, text))
+
+    if "workers" in enable:
+        if verify is None:
+            verify = scan["commands"].get("test") or scan["commands"].get("build") or ""
+        plan.add(f"create .agent-os/briefs/ and .agent-os/runs/ · default check: {verify or '(none found; pass --verify)'}",
+                 write(local / "briefs" / ".gitkeep", ""))
+        if scan["is_git"]:
+            plan.add("add `.agent-os/runs/` to .gitignore (run records stay on this machine)",
+                     gitignore_line(root, ".agent-os/runs/"))
+    if verify is not None:
+        feats["verify"] = verify
+
+    if "quality" in enable:
+        src = common.KIT / "knowledge"
+        for name in ("quality-checklist.md", "security.md", "brief-template.md", "roles.md"):
+            plan.add(f"copy checklist .agent-os/knowledge/{name}",
+                     write(local / "knowledge" / name, (src / "core" / name).read_text(encoding="utf-8")))
+        dom = scan["domain"]
+        if dom and (src / "domains" / dom).is_dir():
+            for f in sorted((src / "domains" / dom).glob("*.md")):
+                plan.add(f"copy domain pack .agent-os/knowledge/{dom}/{f.name}",
+                         write(local / "knowledge" / dom / f.name, f.read_text(encoding="utf-8")))
+
+    hook = root / ".git" / "hooks" / "pre-commit"
+    if "secret-guard" in enable:
+        script = (common.KIT / "scripts" / "secret_scan.py").as_posix()
+        body = f'#!/bin/sh\n{HOOK_TAG}\nexec python "{script}" --staged\n'
+
+        def install_hook():
+            write(hook, body)()
+            hook.chmod(0o755)
+        plan.add(f"create git hook {hook.relative_to(root).as_posix()} (not committed; this machine only)", install_hook)
+    if "secret-guard" in disable and hook.is_file() and HOOK_TAG in hook.read_text(encoding="utf-8", errors="replace"):
+        plan.add("remove the secret-guard git hook", hook.unlink)
+
+    reg = Path.home() / ".gemini" / "config" / "agents.json"
+    agents_path = (common.KIT / "agents").as_posix()
+
+    def set_agents(on: bool):
+        def fn():
+            data = json.loads(reg.read_text(encoding="utf-8")) if reg.is_file() else {"entries": []}
+            data["entries"] = [e for e in data.get("entries", []) if e.get("path") != agents_path]
+            if on:
+                data["entries"].append({"path": agents_path})
+            write(reg, json.dumps(data, indent=2) + "\n")()
+        return fn
+    if "agents" in enable:
+        plan.add(f"register prebuilt agents with Antigravity in {reg} (user-wide)", set_agents(True))
+    if "agents" in disable:
+        plan.add(f"unregister prebuilt agents from {reg}", set_agents(False))
+
+    targets = rules_files or rules_targets(root, scan, host)
+    if "rules" in enabled:
+        block = rules_block(root, enabled, scan, feats.get("verify", ""))
+        for t in targets:
+            verb = "update the Agent OS block in" if t.is_file() and START in t.read_text(encoding="utf-8") \
+                else "add an Agent OS block to" if t.is_file() else "create"
+            plan.add(f"{verb} {t.name} (marked, removable with `aos disable rules`)", put_block(t, block))
+    elif "rules" in disable:
+        for t in (root / f for f in ("CLAUDE.md", "AGENTS.md", "GEMINI.md")):
+            if t.is_file() and START in t.read_text(encoding="utf-8"):
+                plan.add(f"remove the Agent OS block from {t.name}", drop_block(t))
+
+    for f in disable:
+        if f in ("memory", "quality", "workers"):
+            plan.add(f"stop using {f} (your files in .agent-os/ are kept; delete them yourself if unwanted)",
+                     lambda: None)
+    feats["enabled"] = enabled
+    feats["domain"] = scan["domain"]
+    if enable or disable or verify is not None:
+        plan.add("save choices to .agent-os/features.json", save_features(root, feats))
+    return plan
+
+
+def run(root: Path, enable: list[str], disable: list[str], yes: bool, **kw) -> int:
+    plan = plan_changes(root, enable, disable, **kw)
+    if plan.blocked:
+        for b in plan.blocked:
+            print(f"  cannot: {b}")
+        return 2
+    if not plan.steps:
+        print("  nothing to change")
+        return 0
+    print(("Applying" if yes else "Would make these changes (nothing written yet)") + f" in {root}:")
+    for desc, fn in plan.steps:
+        print(f"  - {desc}")
+        if yes:
+            fn()
+    if not yes:
+        print("\nRe-run with --yes to apply, once the user has agreed.")
+    return 0

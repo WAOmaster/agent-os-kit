@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.agent-os/
+.env
+.env.*
+secrets.env
