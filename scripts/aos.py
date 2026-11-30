@@ -278,7 +278,7 @@ def update(args: list[str]) -> int:
               f"Agent OS {local}; could not reach the update source (offline, or not published yet).")
         return 0
     kind = update_check.install_kind()
-    print(f"Agent OS {local} -> {latest} is available.")
+    print(f"Agent OS {local} -> {latest} is available.", flush=True)
     if flag(args, "--check"):
         return 0
     if kind != "git":
@@ -291,7 +291,7 @@ def update(args: list[str]) -> int:
     if subprocess.run(["git", "-C", kit, "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
         print(f"The kit folder {kit} has local edits; update it by hand (git pull) so they are not lost.")
         return 1
-    print("What changed:")
+    print("What changed:", flush=True)
     subprocess.run(["git", "-C", kit, "log", "--oneline", "HEAD..@{u}"])
     if not yes:
         print("\nRe-run with --yes to update (git pull --ff-only, then refresh the skills each agent host uses).")
