@@ -28,6 +28,10 @@ HOSTS = {
             "skills": HOME / ".gemini" / "antigravity" / "skills", "env": ["ANTIGRAVITY_AGENT", "ANTIGRAVITY_CLI"],
             "name": "Google Antigravity"},
 }
+# The user-level instruction file each host reads in every project (used by global mode).
+HOSTS["claude"]["global_rules"] = HOME / ".claude" / "CLAUDE.md"
+HOSTS["codex"]["global_rules"] = Path(os.environ.get("CODEX_HOME") or HOME / ".codex") / "AGENTS.md"
+HOSTS["agy"]["global_rules"] = HOME / ".gemini" / "GEMINI.md"
 TOOLS = {"git": "version control (required)", "gh": "GitHub CLI: pull requests, publishing",
          "node": "JavaScript projects and npm-installed agent CLIs", "npm": "installs Claude Code / Codex / Qwen",
          "uv": "fast Python tooling (optional)", "docker": "containers (optional)", "wsl": "Linux on Windows (optional)"}

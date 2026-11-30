@@ -5,6 +5,10 @@
   aos scan    [--json]            codebase only: languages, test/build commands, CI, existing agent instructions
   aos enable  <feature...> [--yes] [--verify "cmd"]   preview, then (with --yes) switch features on
   aos disable <feature...> [--yes]
+  aos mode                        project or global? (global = Agent OS in every project on this machine)
+  aos mode global [--features a,b] [--adopt path,path] [--yes]   move to global; adopts projects already set up
+  aos mode project [--yes]        back to per-project mode, undoing exactly what global mode changed
+  aos where                       this project's Agent OS folder (global mode: sets it up on first use)
   aos engines [--apply] [--yes]   list engines; --apply writes ~/.agent-os/engines.json with ready ones on
   aos engines --test NAME         send one tiny prompt to prove an engine answers (one call)
   aos dispatch <brief> [...]      send a brief to a worker (project = this folder; see `aos dispatch -h`)
@@ -29,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
 import envscan
 import features
+import globalmode
 import update_check
 
 KIT_MARK = "<!-- agent-os-kit -->"
@@ -105,6 +110,7 @@ def onboard(as_json: bool) -> int:
     print_doctor(d)
     print()
     print_scan(s)
+    print("\n" + globalmode.status())
     print("\nAgent OS features (nothing is switched on without the user's yes):")
     for name, t in table.items():
         print(f"  [{t['state']:11}] {name:12} {t['what']}" + (f"  ({t['why']})" if t["why"] else ""))
@@ -327,11 +333,32 @@ def main() -> int:
     if cmd in ("enable", "disable"):
         yes = flag(args, "--yes")
         verify, host = option(args, "--verify"), option(args, "--host")
-        if not args:
+        if not args and verify is None:
             print(f"Name at least one feature: {', '.join(features.FEATURES)}")
             return 2
         on, off = (args, []) if cmd == "enable" else ([], args)
         return features.run(common.project_root(), on, off, yes, verify=verify, host=host or "")
+    if cmd == "mode":
+        yes = flag(args, "--yes")
+        feats, adopt = option(args, "--features"), option(args, "--adopt")
+        if not args:
+            print(globalmode.status())
+            return 0
+        if args[0] == "global":
+            chosen = [f for f in feats.split(",") if f] if feats is not None else globalmode.default_features()
+            return globalmode.to_global(chosen, yes, [Path(a) for a in (adopt or "").split(",") if a])
+        if args[0] == "project":
+            return globalmode.to_project(yes)
+        print("Use: aos mode [global|project] [--yes]")
+        return 2
+    if cmd == "where":
+        root = common.project_root()
+        d = globalmode.where(root)
+        f = common.load_features(root)
+        print(d)
+        print(f"  mode: {'global' if common.is_global() else 'project'} · features: "
+              f"{', '.join(f.get('enabled', [])) or 'none'} · verify: {f.get('verify') or 'none set'}", file=sys.stderr)
+        return 0
     if cmd == "engines":
         return engines(args)
     if cmd == "dispatch":

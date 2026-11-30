@@ -9,4 +9,13 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'Python 3.10+ is required.'; exit 1 }
 $ok = Read-Host "`nApply these changes? [y/N]"
 if ($ok -notmatch '^(y|yes)$') { Write-Host 'Nothing changed.'; exit 0 }
 & $py "$kit\scripts\aos.py" install --yes @args
-Write-Host "`nNext: open your agent in a project and say 'set up agent os' (or run: aos onboard)."
+
+Write-Host "`nUse Agent OS in EVERY project on this machine (global), or set it up project by project?"
+$mode = Read-Host "You can switch either way later (aos mode global / aos mode project). [g = global / P = per project]"
+if ($mode -match '^(g|global)$') {
+    & $py "$kit\scripts\aos.py" mode global
+    $ok = Read-Host "`nApply these changes? [y/N]"
+    if ($ok -match '^(y|yes)$') { & $py "$kit\scripts\aos.py" mode global --yes } else { Write-Host 'Staying per project.' }
+} else {
+    Write-Host "Per project: open your agent in a project and say 'set up agent os' (or run: aos onboard)."
+}

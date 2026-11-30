@@ -1,6 +1,6 @@
 {
   "name": "agent-os",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Supervisor/worker operating system for coding agents: checks your machine and codebase, then switches on (with your yes) project memory, cheap worker engines with automatic checks, quality gates, a secret guard and prebuilt agents.",
   "author": { "name": "Agent OS Kit contributors" },
   "license": "MIT",

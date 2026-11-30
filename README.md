@@ -39,12 +39,28 @@ Open your agent inside any project and say **"set up agent os"**. It runs `aos o
 
 Then say "plan a feature", "keep building", "status", "research X", "improve the OS" or "compliance check". Each is a skill.
 
+### Global mode: every project at once
+At first setup (and in the installers) you're asked: **every project on this machine, or this project only?**
+
+| | Per project (default) | Global |
+|---|---|---|
+| Rules | A block in each project's `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` | One block in `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, so every project follows them |
+| Memory | `<repo>/.agent-os/` | `~/.agent-os/projects/<name>-<id>/`, set up the first time the agent runs `aos where` in a codebase. Repos stay untouched |
+| Secret guard, update check | Hooks in each repo | One set of shared hooks (`core.hooksPath`) for every repo. Each repo's own hooks still run first |
+
+- **Move any time:** `aos mode global`. It previews first, then `--yes`. Projects you already set up are adopted: their notes are copied in (the originals stay) and their rules block is lifted out, so rules aren't duplicated.
+- **Switch back:** `aos mode project`. It undoes exactly what global mode changed, puts each project's block back, and copies notes made while global into each project. If a file changed in both places, both versions are kept.
+- **Never takes over someone else's setup.** If git already uses shared hooks from another tool (husky, company hooks), global mode leaves them alone and runs without secret-guard / update-check.
+- **Check where you are:** `aos mode`.
+
 ### The `aos` command
 ```
 aos onboard                 machine + codebase report and feature recommendations (changes nothing)
 aos doctor                  which engines can work here, and how to add the rest
 aos enable memory rules     preview the changes; add --yes to apply
 aos disable rules --yes     remove only what Agent OS added
+aos mode [global|project]   every project on this machine, or per project (preview, then --yes)
+aos where                   this project's Agent OS folder (global mode sets it up on first use)
 aos engines --apply         switch on the engines this machine can run
 aos dispatch brief.md --tier cheap --verify "npm test"
 aos update                  newer kit published? shows what changed, then --yes updates
@@ -82,7 +98,7 @@ To update: `aos update` for git installs, or `/plugin marketplace update agent-o
 
 ## Layout
 ```
-scripts/    aos.py (command), dispatch.py, envscan.py, features.py, secret_scan.py, runlog.py
+scripts/    aos.py (command), dispatch.py, envscan.py, features.py, globalmode.py, secret_scan.py, runlog.py
 skills/     agent-os, aos-work, aos-new-project, aos-status, aos-research, aos-new-domain,
             aos-new-skill, aos-improve, aos-consolidate, aos-compliance-check
 knowledge/  core checklists, brief template, roles; domain packs

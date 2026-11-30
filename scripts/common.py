@@ -3,7 +3,10 @@
   KIT        this package: scripts, skills, knowledge, engine template. Read-only at run time.
   USER_DIR   ~/.agent-os (or $AGENT_OS_HOME): engines.json, secrets.env, usage log. Never in a repo.
   project    <repo>/.agent-os: memory, briefs, run records, features.json. Only features the user enabled.
+             In global mode (~/.agent-os/mode.json) it moves to ~/.agent-os/projects/<name>-<hash>/ instead,
+             so repos stay untouched. See globalmode.py.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -58,11 +61,35 @@ def project_root(start=None) -> Path:
     return start
 
 
+def load_mode() -> dict:
+    try:
+        return json.loads((USER_DIR / "mode.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"mode": "project"}
+
+
+def is_global() -> bool:
+    return load_mode().get("mode") == "global"
+
+
+def central_dir(root: Path) -> Path:
+    """Where a repo's Agent OS files live in global mode: one folder per repo, keyed by its path."""
+    root = Path(root).resolve()
+    key = hashlib.sha1(os.path.normcase(str(root)).encode("utf-8")).hexdigest()[:8]
+    return USER_DIR / "projects" / f"{root.name or 'root'}-{key}"
+
+
 def project_dir(root: Path) -> Path:
-    return Path(root) / ".agent-os"
+    return central_dir(root) if is_global() else Path(root) / ".agent-os"
 
 
 def load_features(root: Path) -> dict:
+    if is_global():
+        try:
+            own = json.loads((central_dir(root) / "features.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            own = {}
+        return {"enabled": list(load_mode().get("features", [])), "verify": own.get("verify", ""), "mode": "global"}
     try:
         return json.loads((project_dir(root) / "features.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):

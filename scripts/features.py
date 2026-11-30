@@ -102,11 +102,22 @@ def profile(scan: dict) -> str:
     return " · ".join(parts)
 
 
-def rules_block(root: Path, enabled: list[str], scan: dict, verify: str) -> str:
+GLOBAL_NOTE = ("**Global mode:** these rules apply in every project. At the start of a session in a codebase, run "
+               "`aos where`: it prints this project's Agent OS folder (and sets it up, adopting any existing "
+               "`.agent-os/`). Wherever these rules or the aos skills say `.agent-os/`, use that folder. Run "
+               "`aos scan` for the project's languages and test command.")
+
+
+def rules_block(root, enabled: list[str], scan, verify: str, glob: bool = False) -> str:
     text = (common.KIT / "rules" / "agent-os-rules.md").read_text(encoding="utf-8")
     for name in FEATURES:
         pat = re.compile(rf"<!-- if:{re.escape(name)} -->\n(.*?)<!-- endif -->\n?", re.S)
         text = pat.sub(lambda m: m.group(1) if name in enabled else "", text)
+    if glob:
+        text = (text.replace("**Project profile:** {profile}", GLOBAL_NOTE)
+                .replace("`{verify}`", "the one `aos where` prints for the project")
+                .replace("{domain_gate}", " and the project's domain pack `quality.md`, if it has one"))
+        return f"{START}\n{text.strip()}\n{END}\n"
     domain = scan["domain"]
     gate = f" and `.agent-os/knowledge/{domain}/quality.md`" if domain and "quality" in enabled else ""
     text = (text.replace("{profile}", profile(scan)).replace("{verify}", verify or "none set")
@@ -121,8 +132,61 @@ def rules_targets(root: Path, scan: dict, host: str) -> list[Path]:
     return [root / envscan.HOSTS.get(host, {"rules": "AGENTS.md"})["rules"]]
 
 
+def project_files(scan: dict, which: list[str]) -> list[tuple[str, str, str]]:
+    """(relative path, text, kind) of the per-project files the given features create. Project mode writes them
+    into <repo>/.agent-os; global mode writes them into the repo's central folder."""
+    out = []
+    if "memory" in which:
+        today = date.today().isoformat()
+        out += [("STATE.md", "# Project state\n\n> Read first each session. One line per item; keep it under a page.\n\n"
+                             f"**Profile ({today}):** {profile(scan)}\n\n## In flight\n\n| Item | Status / next action |\n|---|---|\n",
+                 "memory"),
+                ("decisions.md", "# Decisions\n\nAppend, dated: what was decided and why.\n", "memory"),
+                ("lessons.md", "# Lessons\n\nAppend, dated: what failed, why, and the fix. Read before similar tasks.\n",
+                 "memory")]
+    if "workers" in which:
+        out.append(("briefs/.gitkeep", "", "workers"))
+    if "quality" in which:
+        src = common.KIT / "knowledge"
+        for name in ("quality-checklist.md", "security.md", "brief-template.md", "roles.md"):
+            out.append((f"knowledge/{name}", (src / "core" / name).read_text(encoding="utf-8"), "checklist"))
+        dom = scan["domain"]
+        if dom and (src / "domains" / dom).is_dir():
+            for f in sorted((src / "domains" / dom).glob("*.md")):
+                out.append((f"knowledge/{dom}/{f.name}", f.read_text(encoding="utf-8"), "domain pack"))
+    return out
+
+
+def remember_project(root: Path):
+    """Project-mode repos are listed in ~/.agent-os/projects.json so a later move to global mode can adopt them."""
+    def fn():
+        f = common.USER_DIR / "projects.json"
+        try:
+            known = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            known = []
+        if str(root) not in known:
+            write(f, json.dumps(known + [str(root)], indent=2) + "\n")()
+    return fn
+
+
+def agents_registry() -> Path:
+    return Path.home() / ".gemini" / "config" / "agents.json"
+
+
+def set_agents(on: bool) -> None:
+    """Add or remove the kit's agents/ folder in Antigravity's agent registry (user-wide)."""
+    reg, path = agents_registry(), (common.KIT / "agents").as_posix()
+    data = json.loads(reg.read_text(encoding="utf-8")) if reg.is_file() else {"entries": []}
+    data["entries"] = [e for e in data.get("entries", []) if e.get("path") != path]
+    if on:
+        data["entries"].append({"path": path})
+    write(reg, json.dumps(data, indent=2) + "\n")()
+
+
 def put_block(path: Path, block: str):
     def fn():
+        path.parent.mkdir(parents=True, exist_ok=True)
         old = path.read_text(encoding="utf-8") if path.is_file() else ""
         if START in old and END in old:
             new = old[:old.index(START)] + block + old[old.index(END) + len(END):].lstrip("\n")
@@ -172,39 +236,24 @@ def plan_changes(root: Path, enable: list[str], disable: list[str], *, host: str
     if plan.blocked:
         return plan
 
-    if "memory" in enable:
-        today = date.today().isoformat()
-        seeds = {
-            "STATE.md": f"# Project state\n\n> Read first each session. One line per item; keep it under a page.\n\n"
-                        f"**Profile ({today}):** {profile(scan)}\n\n## In flight\n\n| Item | Status / next action |\n|---|---|\n",
-            "decisions.md": "# Decisions\n\nAppend, dated: what was decided and why.\n",
-            "lessons.md": "# Lessons\n\nAppend, dated: what failed, why, and the fix. Read before similar tasks.\n",
-        }
-        for name, text in seeds.items():
-            if not (local / name).exists():
-                plan.add(f"create .agent-os/{name}", write(local / name, text))
+    for rel, text, kind in project_files(scan, enable):
+        if kind == "memory" and (local / rel).exists():
+            continue
+        if kind == "workers":
+            if verify is None:
+                verify = scan["commands"].get("test") or scan["commands"].get("build") or ""
+            desc = f"create .agent-os/briefs/ and .agent-os/runs/ · default check: {verify or '(none found; pass --verify)'}"
+        else:
+            desc = {"memory": "create", "checklist": "copy checklist", "domain pack": "copy domain pack"}[kind] \
+                + f" .agent-os/{rel}"
+        plan.add(desc, write(local / rel, text))
 
     if "workers" in enable:
-        if verify is None:
-            verify = scan["commands"].get("test") or scan["commands"].get("build") or ""
-        plan.add(f"create .agent-os/briefs/ and .agent-os/runs/ · default check: {verify or '(none found; pass --verify)'}",
-                 write(local / "briefs" / ".gitkeep", ""))
         if scan["is_git"]:
             plan.add("add `.agent-os/runs/` to .gitignore (run records stay on this machine)",
                      gitignore_line(root, ".agent-os/runs/"))
     if verify is not None:
         feats["verify"] = verify
-
-    if "quality" in enable:
-        src = common.KIT / "knowledge"
-        for name in ("quality-checklist.md", "security.md", "brief-template.md", "roles.md"):
-            plan.add(f"copy checklist .agent-os/knowledge/{name}",
-                     write(local / "knowledge" / name, (src / "core" / name).read_text(encoding="utf-8")))
-        dom = scan["domain"]
-        if dom and (src / "domains" / dom).is_dir():
-            for f in sorted((src / "domains" / dom).glob("*.md")):
-                plan.add(f"copy domain pack .agent-os/knowledge/{dom}/{f.name}",
-                         write(local / "knowledge" / dom / f.name, f.read_text(encoding="utf-8")))
 
     hook = root / ".git" / "hooks" / "pre-commit"
     if "secret-guard" in enable:
@@ -232,21 +281,11 @@ def plan_changes(root: Path, enable: list[str], disable: list[str], *, host: str
         if "update-check" in disable and uhook.is_file() and UPDATE_TAG in uhook.read_text(encoding="utf-8", errors="replace"):
             plan.add(f"remove the update-check git hook {name}", uhook.unlink)
 
-    reg = Path.home() / ".gemini" / "config" / "agents.json"
-    agents_path = (common.KIT / "agents").as_posix()
-
-    def set_agents(on: bool):
-        def fn():
-            data = json.loads(reg.read_text(encoding="utf-8")) if reg.is_file() else {"entries": []}
-            data["entries"] = [e for e in data.get("entries", []) if e.get("path") != agents_path]
-            if on:
-                data["entries"].append({"path": agents_path})
-            write(reg, json.dumps(data, indent=2) + "\n")()
-        return fn
+    reg = agents_registry()
     if "agents" in enable:
-        plan.add(f"register prebuilt agents with Antigravity in {reg} (user-wide)", set_agents(True))
+        plan.add(f"register prebuilt agents with Antigravity in {reg} (user-wide)", lambda: set_agents(True))
     if "agents" in disable:
-        plan.add(f"unregister prebuilt agents from {reg}", set_agents(False))
+        plan.add(f"unregister prebuilt agents from {reg}", lambda: set_agents(False))
 
     targets = rules_files or rules_targets(root, scan, host)
     if "rules" in enabled:
@@ -268,10 +307,18 @@ def plan_changes(root: Path, enable: list[str], disable: list[str], *, host: str
     feats["domain"] = scan["domain"]
     if enable or disable or verify is not None:
         plan.add("save choices to .agent-os/features.json", save_features(root, feats))
+        plan.add("note this project in ~/.agent-os/projects.json (so a later move to global mode can adopt it)",
+                 remember_project(root))
     return plan
 
 
 def run(root: Path, enable: list[str], disable: list[str], yes: bool, **kw) -> int:
+    if common.is_global():   # global mode: one feature set for every project, changed machine-wide
+        import globalmode
+        if kw.get("verify") is not None and not enable and not disable:
+            return globalmode.set_verify(root, kw["verify"], yes)
+        on = [f for f in common.load_mode().get("features", []) if f not in disable]
+        return globalmode.to_global(on + [f for f in enable if f not in on], yes)
     plan = plan_changes(root, enable, disable, **kw)
     if plan.blocked:
         for b in plan.blocked:

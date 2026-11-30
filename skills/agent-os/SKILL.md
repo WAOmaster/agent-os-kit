@@ -1,6 +1,6 @@
 ---
 name: agent-os
-description: Set up and run the Agent OS (supervisor/worker system) in the current project - check the machine and codebase, explain what was found, and switch on only the features the user agrees to (memory, rules, cheap worker engines, quality gate, secret guard, prebuilt agents); guide them through any missing install, sign-in or API key. Use when the user says agent os, set up agent os, onboard, enable or disable an agent os feature, aos doctor, or asks what this machine can use for workers.
+description: Set up and run the Agent OS (supervisor/worker system) in the current project or globally in every project - check the machine and codebase, explain what was found, and switch on only the features the user agrees to (memory, rules, cheap worker engines, quality gate, secret guard, prebuilt agents); guide them through any missing install, sign-in or API key. Use when the user says agent os, set up agent os, onboard, enable or disable an agent os feature, aos doctor, global mode, aos mode, or asks what this machine can use for workers.
 ---
 <!-- agent-os-kit -->
 
@@ -18,6 +18,15 @@ Run `aos onboard` in the project root. It reports:
 - **Features:** each one marked `on`, `recommended`, `available` or `unavailable (reason)`.
 
 Also read the README and the main entry points yourself (a few files, not a sweep), so your summary is about *this* project, not just counts.
+
+## 1b. Global or this project only? (ask once, at first setup)
+`aos onboard` ends with the current mode. If it is `project` and the user has not chosen before, ask (AskUserQuestion where available):
+- **Global:** Agent OS in every project on this machine, existing and new. Rules go once into the user-level instruction files (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`). Each codebase's memory lives in `~/.agent-os/projects/`, so repos stay untouched. One set of shared git hooks guards every repo, and each repo's own hooks still run. Projects already set up are adopted: their notes are copied in and their rules block is lifted out.
+- **This project only:** the per-project setup in steps 2-3.
+
+Either can be changed later, and **switching back undoes exactly what global mode changed** (`aos mode project`; notes made while global go back into each project). For global: run `aos mode global` (add `--features a,b` if the user picks features; the default is what their projects already use), show the preview, then `--yes` only after they agree. Then skip to step 4. In global mode, `aos enable` / `aos disable` change the feature set for every project.
+
+**Working in global mode:** at the start of a session in any codebase, run `aos where`. It prints this project's Agent OS folder (set up on first use) and its verify command. Wherever any aos skill says `.agent-os/`, use that folder. Set a project's verify command with `aos enable --verify "<cmd>"`.
 
 ## 2. Explain, then ask
 In plain English and briefly: what the project is, what the machine can already do, and what each recommended feature would add. Warn about real risks you saw (an `.env` file tracked in git, no tests, no CI). Then ask the user which features to switch on (AskUserQuestion with multiSelect where available), with the recommended ones listed first:
