@@ -78,7 +78,8 @@ def check(force: bool = False) -> tuple[str, str | None]:
 
 
 def install_kind() -> str:
-    if ".claude" in common.KIT.parts and "plugins" in common.KIT.parts:
+    parts = common.KIT.parts   # ~/.claude/plugins/cache/... (or under CLAUDE_CONFIG_DIR)
+    if os.environ.get("CLAUDE_PLUGIN_ROOT") or ("plugins" in parts and "cache" in parts):
         return "plugin"
     return "git" if (common.KIT / ".git").exists() else "copy"
 
