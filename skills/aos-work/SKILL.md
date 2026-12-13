@@ -1,6 +1,6 @@
 ---
 name: aos-work
-description: Run the Agent OS supervisor/worker loop - pick the next task, write a brief, dispatch it to a cheap worker engine with an automatic check, review the diff, commit or retry, until a milestone or a budget stop. Use when the user says work, continue, keep building, or names a task to progress.
+description: Run the supervisor/worker loop - pick the next task, brief and dispatch it to a cheap worker with an automatic check, review the diff, commit or retry, until a milestone or budget stop. Use for work, continue, keep building, or a named task.
 ---
 <!-- agent-os-kit -->
 

@@ -1,6 +1,6 @@
 ---
 name: aos-status
-description: Show Agent OS progress and spend for the current project in one compact view - milestones and tasks done, what's in flight, recent worker runs and their results, token usage per engine. Use when the user asks for status, progress, where things stand, or what the workers have done.
+description: One compact view of Agent OS progress and spend - tasks done, what's in flight, recent worker runs, tokens per engine. Use when the user asks for status, progress or where things stand.
 ---
 <!-- agent-os-kit -->
 

@@ -1,6 +1,6 @@
 ---
 name: aos-new-skill
-description: Turn a task the user keeps repeating into a reusable skill, written from how they actually do it. Use when the user wants to automate a recurring task, create a skill, or says they keep doing something by hand.
+description: Turn a task the user keeps repeating into a reusable skill, written from how they actually do it. Use when they want to automate a recurring task or create a skill.
 ---
 <!-- agent-os-kit -->
 

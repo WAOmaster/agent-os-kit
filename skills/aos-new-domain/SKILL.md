@@ -1,6 +1,6 @@
 ---
 name: aos-new-domain
-description: Teach the Agent OS a new kind of work by researching it and writing a four-file domain pack (stack, quality, compliance, routing). Use when a project needs a subject the OS has no pack for - games, fintech, data science, embedded, browser extensions, etc.
+description: Research a new kind of work and write a four-file domain pack (stack, quality, compliance, routing). Use when a project needs a subject Agent OS has no pack for.
 ---
 <!-- agent-os-kit -->
 
