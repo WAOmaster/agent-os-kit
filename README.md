@@ -21,7 +21,7 @@ cd agent-os-kit
 ./install.sh          # macOS / Linux / WSL
 .\install.ps1         # Windows PowerShell
 ```
-The installer shows what it will write (the `aos` command on your PATH, plus the skills for each agent host it finds) and asks before writing anything. Requires Python 3.10+ and git. No other dependencies.
+The installer shows what it will write (the `aos` command on your PATH, plus the skills for each agent host it finds, and the prebuilt agents for Claude Code) and asks before writing anything. Requires Python 3.10+ and git. No other dependencies.
 
 ## Use
 
@@ -35,7 +35,7 @@ Open your agent inside any project and say **"set up agent os"**. It runs `aos o
 | `quality` | Quality and security checklists plus a domain pack (web, mobile app, automation) in `.agent-os/knowledge/` |
 | `secret-guard` | A git pre-commit hook that blocks commits containing API keys |
 | `update-check` | Git hooks that check once a day for a newer Agent OS, so your agent can suggest updating |
-| `agents` | Six prebuilt Antigravity agents: developer, fixer, tester, researcher, scraper, lead |
+| `agents` | Six prebuilt Antigravity agents: developer, fixer, tester, researcher, scraper, lead. Claude Code gets its own versions without this switch (see below) |
 | `command-guard` | A Claude Code hook that stops `rm -rf` on wide paths, force pushes and SQL `DROP` / `TRUNCATE` before they run |
 
 Then say "plan a feature", "keep building", "status", "research X", "improve the OS" or "compliance check". Each is a skill.
@@ -100,6 +100,11 @@ API keys live only in `~/.agent-os/secrets.env`, which you fill in yourself. Tha
 - **Commands that can't be taken back wait for you** (`command-guard`). In Claude Code, a hook stops `rm -rf` on wide paths (`/`, `~`, `.`, `*`, a top-level folder, an empty `$VAR`), `git push --force` in all its forms, and SQL `DROP TABLE/DATABASE/SCHEMA` and `TRUNCATE`. The agent is told to explain and leave the command to you. Ordinary commands (`rm -rf node_modules`, `git push`) pass. Try any command with `aos guard "<command>"`.
 - **A silent failure is still a failure.** A worker that exits 0 but changed nothing counts as failed, and so does one whose check fails.
 
+### Prebuilt agents in Claude Code
+The plugin, and `aos install` for git installs (in `~/.claude/agents/`), give Claude Code six subagents: `aos-developer`, `aos-fixer`, `aos-tester`, `aos-researcher`, `aos-scraper` and `aos-lead`, which delegates to the others. With the plugin their names start `agent-os:`. They use the same instructions and house rules as the Antigravity agents, with Claude Code's tool names. `aos-research` runs several researchers in parallel on a broad question and merges their notes.
+
+The files in `claude-agents/` are generated: edit `agents/<name>/agent.md`, then run `python scripts/build_agents.py`. `aos check` fails if they drift apart.
+
 ### command-guard with a git install
 The hook ships with the Claude Code plugin and does nothing until `aos enable command-guard`. If you use Claude Code from a git install without the plugin, add this to `~/.claude/settings.json` (replace `<kit>` with the output of `aos root`):
 ```json
@@ -118,11 +123,12 @@ To update: `aos update` for git installs, or `/plugin marketplace update agent-o
 ## Layout
 ```
 scripts/    aos.py (command), dispatch.py, envscan.py, features.py, globalmode.py, secret_scan.py, runlog.py,
-            guard.py (command-guard hook), addons.py (add-ons onboard suggests)
+            guard.py (command-guard hook), addons.py (add-ons onboard suggests), build_agents.py
 skills/     agent-os, aos-work, aos-new-project, aos-status, aos-research, aos-new-domain,
             aos-new-skill, aos-improve, aos-consolidate, aos-compliance-check
 knowledge/  core checklists, brief template, roles; domain packs
-agents/     prebuilt Antigravity agents
+agents/     prebuilt Antigravity agents (the source)
+claude-agents/  the same agents for Claude Code, generated from agents/
 config/     engines.template.json (every engine off until `aos engines --apply`)
 rules/      the Agent OS block added to instruction files
 ```
