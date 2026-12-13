@@ -12,13 +12,14 @@
   aos engines [--apply] [--yes]   list engines; --apply writes ~/.agent-os/engines.json with ready ones on
   aos engines --test NAME         send one tiny prompt to prove an engine answers (one call)
   aos dispatch <brief> [...]      send a brief to a worker (project = this folder; see `aos dispatch -h`)
+  aos guard "<command>"           would command-guard stop this command? (checks only; runs nothing)
   aos usage                       tokens per engine from ~/.agent-os/usage.jsonl
   aos install [--yes] [--hosts claude,codex,agy]   put `aos` on PATH and the skills where each agent host finds them
   aos update [--check] [--yes]    newer kit published? --check only looks; otherwise previews, then --yes updates
   aos check                       run the kit's self-tests
   aos root                        print where the kit lives
 
-Features: memory, rules, workers, quality, secret-guard, update-check, agents.
+Features: memory, rules, workers, quality, secret-guard, update-check, agents, command-guard.
 """
 import json
 import os
@@ -30,6 +31,7 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import addons
 import common
 import envscan
 import features
@@ -104,8 +106,9 @@ def onboard(as_json: bool) -> int:
         state = "on" if name in s["features"].get("enabled", []) else \
             "recommended" if ok and name in rec else "available" if ok else "unavailable"
         table[name] = {"state": state, "what": desc, "why": why}
+    extra = addons.for_machine(d)
     if as_json:
-        print(json.dumps({"doctor": d, "scan": s, "features": table}, indent=2))
+        print(json.dumps({"doctor": d, "scan": s, "features": table, "addons": extra}, indent=2))
         return 0
     print_doctor(d)
     print()
@@ -113,10 +116,12 @@ def onboard(as_json: bool) -> int:
     print("\n" + globalmode.status())
     print("\nAgent OS features (nothing is switched on without the user's yes):")
     for name, t in table.items():
-        print(f"  [{t['state']:11}] {name:12} {t['what']}" + (f"  ({t['why']})" if t["why"] else ""))
+        print(f"  [{t['state']:11}] {name:13} {t['what']}" + (f"  ({t['why']})" if t["why"] else ""))
     pick = [n for n, t in table.items() if t["state"] == "recommended"]
     if pick:
         print(f"\nTo preview the recommended set: aos enable {' '.join(pick)}")
+    if extra:
+        print("\n" + addons.render(extra, {n: h["name"] for n, h in d["hosts"].items()}))
     return 0
 
 
@@ -365,6 +370,9 @@ def main() -> int:
         if "--project" not in args and "--list" not in args and "-h" not in args:
             args += ["--project", str(common.project_root())]
         return subprocess.run([sys.executable, str(common.KIT / "scripts" / "dispatch.py"), *args]).returncode
+    if cmd == "guard":
+        import guard
+        return guard.main(args)
     if cmd == "usage":
         return usage()
     if cmd == "install":

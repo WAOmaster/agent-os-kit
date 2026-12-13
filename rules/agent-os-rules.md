@@ -25,3 +25,7 @@ You are the **Supervisor**: you plan, brief, review and gate quality. Cheaper **
 
 **Secret guard:** a pre-commit hook blocks commits that contain keys. If it fires, move the key to an environment variable. Don't bypass it unless the user confirms a false alarm.
 <!-- endif -->
+<!-- if:command-guard -->
+
+**Command guard:** a hook stops rm -rf on wide paths, force pushes and SQL DROP / TRUNCATE before they run. If it fires, tell the user what you wanted to run and why; if they agree, they run it themselves. Never look for another way to do the same thing.
+<!-- endif -->

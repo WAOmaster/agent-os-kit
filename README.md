@@ -36,6 +36,7 @@ Open your agent inside any project and say **"set up agent os"**. It runs `aos o
 | `secret-guard` | A git pre-commit hook that blocks commits containing API keys |
 | `update-check` | Git hooks that check once a day for a newer Agent OS, so your agent can suggest updating |
 | `agents` | Six prebuilt Antigravity agents: developer, fixer, tester, researcher, scraper, lead |
+| `command-guard` | A Claude Code hook that stops `rm -rf` on wide paths, force pushes and SQL `DROP` / `TRUNCATE` before they run |
 
 Then say "plan a feature", "keep building", "status", "research X", "improve the OS" or "compliance check". Each is a skill.
 
@@ -64,6 +65,7 @@ aos where                   this project's Agent OS folder (global mode sets it 
 aos engines --apply         switch on the engines this machine can run
 aos dispatch brief.md --tier cheap --verify "npm test"
 aos update                  newer kit published? shows what changed, then --yes updates
+aos guard "<command>"       would command-guard stop this command? (checks only)
 aos usage                   tokens per engine
 aos check                   self-tests
 ```
@@ -79,6 +81,15 @@ All are optional. `aos doctor` tells you which ones are ready and the exact step
 | groq, gemini, openrouter, nim | text | free tiers | an API key |
 | anthropic | text | paid | an API key |
 
+## Add-ons
+`aos onboard` also lists a few tools by other people that suit an Agent OS setup, with the install line for each agent host on your machine. **Agent OS never installs them and never copies their code**: each one is a separate yes, installed from its own page under its own licence.
+
+| Add-on | What it adds | Licence |
+|---|---|---|
+| [Context Mode](https://github.com/mksglu/context-mode) | Keeps long tool output (logs, test runs, large JSON) out of the agent's context, which suits `aos dispatch --verify` runs | Elastic License 2.0 |
+| [Context7](https://context7.com/docs/resources/all-clients) | An MCP server with current library docs, so agents stop guessing at changed APIs | see its page |
+| [Claude Code Setup](https://claude.com/marketplace/plugins/claude-code-setup) | Anthropic's read-only plugin that suggests hooks, skills, subagents and MCP servers for a codebase | see its listing |
+
 API keys live only in `~/.agent-os/secrets.env`, which you fill in yourself. That file is never inside a repo. The kit only checks whether a key *name* is set; it never prints a value.
 
 ## Safety built in
@@ -86,7 +97,15 @@ API keys live only in `~/.agent-os/secrets.env`, which you fill in yourself. Tha
 - **No keys leave by accident.** A brief containing a key is refused. Workers don't inherit key or token environment variables. Run records mask keys.
 - **Private material stays off free clouds.** `--private`, or a word from `~/.agent-os/private-markers.txt`, refuses free cloud engines (they may train on prompts).
 - **Workers can't push.** Network `git push` is blocked for CLI workers.
+- **Commands that can't be taken back wait for you** (`command-guard`). In Claude Code, a hook stops `rm -rf` on wide paths (`/`, `~`, `.`, `*`, a top-level folder, an empty `$VAR`), `git push --force` in all its forms, and SQL `DROP TABLE/DATABASE/SCHEMA` and `TRUNCATE`. The agent is told to explain and leave the command to you. Ordinary commands (`rm -rf node_modules`, `git push`) pass. Try any command with `aos guard "<command>"`.
 - **A silent failure is still a failure.** A worker that exits 0 but changed nothing counts as failed, and so does one whose check fails.
+
+### command-guard with a git install
+The hook ships with the Claude Code plugin and does nothing until `aos enable command-guard`. If you use Claude Code from a git install without the plugin, add this to `~/.claude/settings.json` (replace `<kit>` with the output of `aos root`):
+```json
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
+  "command": "python3 \"<kit>/scripts/guard.py\" --hook"}]}]}}
+```
 
 ## Updates
 Your agent tells you when a new version is out, and never updates without your yes. The check uses **no AI**: a small script downloads this repo's `VERSION` file (nothing about you is sent), at most once a day, with a 2-second timeout. Three things run it:
@@ -98,7 +117,8 @@ To update: `aos update` for git installs, or `/plugin marketplace update agent-o
 
 ## Layout
 ```
-scripts/    aos.py (command), dispatch.py, envscan.py, features.py, globalmode.py, secret_scan.py, runlog.py
+scripts/    aos.py (command), dispatch.py, envscan.py, features.py, globalmode.py, secret_scan.py, runlog.py,
+            guard.py (command-guard hook), addons.py (add-ons onboard suggests)
 skills/     agent-os, aos-work, aos-new-project, aos-status, aos-research, aos-new-domain,
             aos-new-skill, aos-improve, aos-consolidate, aos-compliance-check
 knowledge/  core checklists, brief template, roles; domain packs

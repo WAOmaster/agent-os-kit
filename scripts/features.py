@@ -27,7 +27,10 @@ FEATURES = {
     "secret-guard": "Git pre-commit hook that blocks commits containing API keys",
     "update-check": "Git hooks that check once a day (no AI) for a newer Agent OS and tell the agent to suggest it",
     "agents": "Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead)",
+    "command-guard": "Claude Code hook that stops rm -rf on wide paths, force pushes and SQL DROP / TRUNCATE "
+                     "before they run",
 }
+GUARDED = "rm -rf on wide paths, force pushes and SQL DROP / TRUNCATE"
 
 
 class Plan:
@@ -76,7 +79,14 @@ def recommended(scan: dict, doctor: dict) -> list[str]:
         rec.append("secret-guard")
     if availability("update-check", Path(scan["root"]), scan)[0]:
         rec.append("update-check")
+    if doctor["hosts"].get("claude", {}).get("installed"):
+        rec.append("command-guard")
     return rec
+
+
+def as_plugin() -> bool:
+    """True when this copy of the kit is the Claude Code plugin (its hooks then load with the plugin)."""
+    return ".claude" in common.KIT.parts and "plugins" in common.KIT.parts
 
 
 # --------------------------------------------------------------------------- helpers
@@ -280,6 +290,13 @@ def plan_changes(root: Path, enable: list[str], disable: list[str], *, host: str
             plan.add(f"create git hook .git/hooks/{name} (update check after pull / branch switch; this machine only)", put)
         if "update-check" in disable and uhook.is_file() and UPDATE_TAG in uhook.read_text(encoding="utf-8", errors="replace"):
             plan.add(f"remove the update-check git hook {name}", uhook.unlink)
+
+    if "command-guard" in enable:
+        how = "the Agent OS Claude Code plugin's hook" if as_plugin() else \
+            "the Agent OS Claude Code plugin's hook (git install: add the hook in the README unless the plugin is installed)"
+        plan.add(f"turn on command-guard: {how} stops {GUARDED} in this project", lambda: None)
+    if "command-guard" in disable:
+        plan.add("turn off command-guard (the hook stays installed but lets every command through)", lambda: None)
 
     reg = agents_registry()
     if "agents" in enable:
