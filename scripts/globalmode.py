@@ -293,7 +293,8 @@ def to_project(yes: bool) -> int:
                 verify = json.loads((central / "features.json").read_text(encoding="utf-8")).get("verify", "")
             except (OSError, ValueError):
                 verify = ""
-            data = {"enabled": [f for f in feats if f in ("memory", "quality", "workers")], "verify": verify}
+            data = {"enabled": [f for f in feats if f in ("memory", "quality", "workers", "command-guard")],
+                    "verify": verify}
             steps.append((f"save project-mode choices to {local / 'features.json'}",
                           features.write(local / "features.json", json.dumps(data, indent=2) + "\n")))
             steps.append(("note it in ~/.agent-os/projects.json", features.remember_project(root)))

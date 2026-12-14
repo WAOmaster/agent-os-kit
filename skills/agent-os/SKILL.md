@@ -1,6 +1,6 @@
 ---
 name: agent-os
-description: Set up and run the Agent OS (supervisor/worker system) in the current project or globally in every project - check the machine and codebase, explain what was found, and switch on only the features the user agrees to (memory, rules, cheap worker engines, quality gate, secret guard, prebuilt agents); guide them through any missing install, sign-in or API key. Use when the user says agent os, set up agent os, onboard, enable or disable an agent os feature, aos doctor, global mode, aos mode, or asks what this machine can use for workers.
+description: Set up and run the Agent OS (supervisor/worker system) in the current project or globally in every project - check the machine and codebase, explain what was found, and switch on only the features the user agrees to (memory, rules, cheap worker engines, quality gate, secret guard, command guard, prebuilt agents); guide them through any missing install, sign-in or API key. Use when the user says agent os, set up agent os, onboard, enable or disable an agent os feature, aos doctor, global mode, aos mode, or asks what this machine can use for workers.
 ---
 <!-- agent-os-kit -->
 
@@ -40,6 +40,7 @@ In plain English and briefly: what the project is, what the machine can already 
 | `secret-guard` | A pre-commit hook that blocks commits containing API keys |
 | `update-check` | Git hooks that check once a day (no AI) for a newer Agent OS, so you can suggest it |
 | `agents` | Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead) |
+| `command-guard` | In Claude Code, a hook stops `rm -rf` on wide paths, force pushes and SQL DROP / TRUNCATE before they run |
 
 ## 3. Apply what they chose
 1. Run `aos enable <features>` **without** `--yes` and show the user the list of changes it prints.
@@ -53,6 +54,8 @@ To turn something off: `aos disable <feature>` (preview, then `--yes`). It remov
 
 ## 4. Improve the project (also with consent)
 After onboarding, offer up to three concrete improvements from what you saw: a missing test command, a missing `.env.example`, a CI file, a tracked secret to rotate. Each one is a separate yes.
+
+`aos onboard` ends with **add-ons**: other people's tools that suit Agent OS (Context Mode, Context7, Claude Code Setup). Mention the ones that fit what you saw, in a line each, with their licence. Install one only after the user's yes, with the exact line onboard printed, from the add-on's own source. Never copy an add-on's code into the project or the kit.
 
 ## Rules
 - Never switch on a feature, edit an instruction file, or install anything without an explicit yes in this conversation.
