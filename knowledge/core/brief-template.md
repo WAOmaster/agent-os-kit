@@ -40,7 +40,7 @@ Be concise. No filler, no preamble, fewer words.
 - **"Do not push. Do not deploy."** Workers have pushed unprompted, and a repo that auto-deploys branches will put half-finished code (and any key in it) on a public preview.
 - **"Be concise..."** cuts worker output tokens and, by stopping it overthinking, raises accuracy. It constrains the worker, never how you explain things to the user.
 - **"STOP and report"** stops a worker quietly "repairing" a wrong assumption in the brief, which turns a brief mistake into an invisible change on disk.
-- **EVIDENCE + DEVIATIONS** turn a claim into proof, and put silent plan changes in the run record where the improve skill can find them.
+- **EVIDENCE + DEVIATIONS** turn a claim into proof, and put silent plan changes in the run record where the aos-tune skill can find them.
 
 ## Before you dispatch
 - Trace the real code path first. Writing the brief is the cheapest place to discover the task is scoped wrong.

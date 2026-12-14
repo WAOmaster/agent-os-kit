@@ -1,6 +1,6 @@
 ---
 name: aos-compliance-check
-description: The gate before a release - check the project against its domain pack's compliance.md rule by rule and write a dated verdict per rule. Supervisor only, never dispatched. Use before shipping or a store submission, and immediately for any change touching consent, personal data, payments, ad identifiers or credentials.
+description: The release gate - check the project rule by rule against its domain pack's compliance list and write a dated verdict. Supervisor only. Use before a release or store submission, and for any change to consent, personal data, payments or credentials.
 ---
 <!-- agent-os-kit -->
 

@@ -1,6 +1,6 @@
 ---
 name: aos-new-project
-description: Plan a new project or a big feature the Agent OS way - short plain-English interview, PRD with testable acceptance criteria, milestone/task breakdown, a risk check, and the user's approval before anything is built. Use when the user wants to build something new or plan a large feature.
+description: Plan a new project or big feature - short interview, PRD with testable acceptance criteria, milestones and tasks, a risk check, and the user's approval before building. Use when the user wants to build or plan something new.
 ---
 <!-- agent-os-kit -->
 

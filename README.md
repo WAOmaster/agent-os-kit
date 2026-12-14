@@ -38,7 +38,7 @@ Open your agent inside any project and say **"set up agent os"**. It runs `aos o
 | `agents` | Six prebuilt Antigravity agents: developer, fixer, tester, researcher, scraper, lead. Claude Code gets its own versions without this switch (see below) |
 | `command-guard` | A Claude Code hook that stops `rm -rf` on wide paths, force pushes and SQL `DROP` / `TRUNCATE` before they run |
 
-Then say "plan a feature", "keep building", "status", "research X", "improve the OS" or "compliance check". Each is a skill.
+Then say "plan a feature", "keep building", "status", "research X", "tune the OS" or "compliance check". Each is a skill.
 
 ### Global mode: every project at once
 At first setup (and in the installers) you're asked: **every project on this machine, or this project only?**
@@ -125,7 +125,7 @@ To update: `aos update` for git installs, or `/plugin marketplace update agent-o
 scripts/    aos.py (command), dispatch.py, envscan.py, features.py, globalmode.py, secret_scan.py, runlog.py,
             guard.py (command-guard hook), addons.py (add-ons onboard suggests), build_agents.py
 skills/     agent-os, aos-work, aos-new-project, aos-status, aos-research, aos-new-domain,
-            aos-new-skill, aos-improve, aos-consolidate, aos-compliance-check
+            aos-new-skill, aos-tune, aos-compliance-check
 knowledge/  core checklists, brief template, roles; domain packs
 agents/     prebuilt Antigravity agents (the source)
 claude-agents/  the same agents for Claude Code, generated from agents/

@@ -1,7 +1,7 @@
 """One markdown record per dispatched run, in <project>/.agent-os/runs/YYYY-MM-DD/
 (or ~/.agent-os/runs/ when the project has not enabled the workers feature).
 
-The improve skill reads these to find briefs and engines that keep failing.
+The aos-tune skill reads these to find briefs and engines that keep failing.
 """
 import re
 from datetime import datetime

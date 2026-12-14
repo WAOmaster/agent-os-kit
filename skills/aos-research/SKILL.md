@@ -1,6 +1,6 @@
 ---
 name: aos-research
-description: Answer a factual question with a dated, sourced research note - every claim with a URL that was actually read, or "not found". In Claude Code it runs several aos-researcher subagents in parallel on a broad question; elsewhere it uses your own web tools or a worker engine with web access. Use when a decision needs facts you don't have, or the user asks to research or look something up.
+description: Answer a factual question with a dated note where every claim has a source that was read, or says not found; in Claude Code, parallel aos-researcher subagents for broad questions. Use when a decision needs facts or the user asks to research something.
 ---
 <!-- agent-os-kit -->
 

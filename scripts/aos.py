@@ -39,6 +39,8 @@ import globalmode
 import update_check
 
 KIT_MARK = "<!-- agent-os-kit -->"
+# Skills the kit used to ship. `aos install` (and so `aos update`) removes our old copies of them.
+RETIRED_SKILLS = ["aos-consolidate", "aos-improve"]   # merged into aos-tune
 
 
 def flag(args: list[str], name: str) -> bool:
@@ -219,6 +221,7 @@ def install(args: list[str]) -> int:
                 continue
             steps.append((f"{'update' if target.exists() else 'add'} skill {skill.name} for "
                           f"{envscan.HOSTS[host]['name']} in {dest}", copy_skill(skill, target)))
+        steps += retired_skill_steps(dest)
         if host == "claude":
             steps += claude_agent_steps(envscan.HOSTS["claude"]["dir"] / "agents")
     print(("Installing" if yes else "Would make these changes (nothing written yet)") + ":")
@@ -240,6 +243,25 @@ def shim(bin_dir: Path, aos_py: Path) -> None:
     (bin_dir / "aos").chmod(0o755)
     if os.name == "nt":
         (bin_dir / "aos.cmd").write_text(f'@echo off\r\npython "{aos_py}" %*\r\n', encoding="utf-8")
+
+
+def retired_skill_steps(dest: Path) -> list:
+    """Steps that remove skills the kit no longer ships from dest, only where the copy there is ours."""
+    steps = []
+    for name in RETIRED_SKILLS:
+        target = dest / name
+        if not target.exists():
+            continue
+        skill_md = target / "SKILL.md"
+        if not skill_md.is_file() or KIT_MARK not in skill_md.read_text(encoding="utf-8", errors="replace"):
+            print(f"  keep {target}: it is not Agent OS's copy")
+            continue
+        steps.append((f"remove retired skill {name} from {dest}", remove_tree(target)))
+    return steps
+
+
+def remove_tree(path: Path):
+    return lambda: shutil.rmtree(path)
 
 
 def claude_agent_steps(dest: Path) -> list:
