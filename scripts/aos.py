@@ -14,7 +14,7 @@
   aos dispatch <brief> [...]      send a brief to a worker (project = this folder; see `aos dispatch -h`)
   aos guard "<command>"           would command-guard stop this command? (checks only; runs nothing)
   aos usage                       tokens per engine from ~/.agent-os/usage.jsonl
-  aos install [--yes] [--hosts claude,codex,agy]   put `aos` on PATH and the skills where each agent host finds them
+  aos install [--yes] [--hosts claude,codex,agy]   put `aos` on PATH, the skills (and Claude Code agents) where each host finds them
   aos update [--check] [--yes]    newer kit published? --check only looks; otherwise previews, then --yes updates
   aos check                       run the kit's self-tests
   aos root                        print where the kit lives
@@ -219,6 +219,8 @@ def install(args: list[str]) -> int:
                 continue
             steps.append((f"{'update' if target.exists() else 'add'} skill {skill.name} for "
                           f"{envscan.HOSTS[host]['name']} in {dest}", copy_skill(skill, target)))
+        if host == "claude":
+            steps += claude_agent_steps(envscan.HOSTS["claude"]["dir"] / "agents")
     print(("Installing" if yes else "Would make these changes (nothing written yet)") + ":")
     for desc, fn in steps:
         print(f"  - {desc}")
@@ -238,6 +240,26 @@ def shim(bin_dir: Path, aos_py: Path) -> None:
     (bin_dir / "aos").chmod(0o755)
     if os.name == "nt":
         (bin_dir / "aos.cmd").write_text(f'@echo off\r\npython "{aos_py}" %*\r\n', encoding="utf-8")
+
+
+def claude_agent_steps(dest: Path) -> list:
+    """Steps that copy the Claude Code versions of the prebuilt agents to dest (the plugin loads them itself)."""
+    steps = []
+    for src in sorted((common.KIT / "claude-agents").glob("*.md")):
+        target = dest / src.name
+        if target.exists() and KIT_MARK not in target.read_text(encoding="utf-8", errors="replace"):
+            print(f"  skip {target}: an agent of that name already exists and is not ours")
+            continue
+        steps.append((f"{'update' if target.exists() else 'add'} agent {src.stem} for Claude Code in {dest}",
+                      copy_file(src, target)))
+    return steps
+
+
+def copy_file(src: Path, dest: Path):
+    def fn():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+    return fn
 
 
 def copy_skill(src: Path, dest: Path):

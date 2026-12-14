@@ -39,7 +39,7 @@ In plain English and briefly: what the project is, what the machine can already 
 | `quality` | Quality and security checklists plus the matching domain pack, copied into `.agent-os/knowledge/` |
 | `secret-guard` | A pre-commit hook that blocks commits containing API keys |
 | `update-check` | Git hooks that check once a day (no AI) for a newer Agent OS, so you can suggest it |
-| `agents` | Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead) |
+| `agents` | Six prebuilt Antigravity agents (developer, fixer, tester, researcher, scraper, lead). Claude Code already has its own versions (aos-developer and so on) from the plugin or `aos install`, so this switch is only for Antigravity |
 | `command-guard` | In Claude Code, a hook stops `rm -rf` on wide paths, force pushes and SQL DROP / TRUNCATE before they run |
 
 ## 3. Apply what they chose
