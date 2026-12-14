@@ -2,7 +2,7 @@
 
 Bump `VERSION` and `.claude-plugin/plugin.json` together; installed kits compare against `VERSION` on `main`.
 
-## Unreleased
+## 0.3.0
 - **command-guard** (new feature, off until `aos enable command-guard`): a Claude Code PreToolUse hook that stops `rm -rf` on wide paths, force pushes and SQL `DROP` / `TRUNCATE`, and tells the agent to leave them to the user. Works in project and global mode. `aos guard "<command>"` shows what it would do.
 - **Add-ons in `aos onboard`:** Context Mode, Context7 and Claude Code Setup, with install lines for the hosts on the machine. Agent OS links to them and never installs or copies them.
 - **Prebuilt agents for Claude Code:** `aos-developer`, `aos-fixer`, `aos-tester`, `aos-researcher`, `aos-scraper` and `aos-lead`, generated from the Antigravity agents with Claude Code tool names (`scripts/build_agents.py`, checked by `aos check`). The plugin lists them in `plugin.json`, which also stops Claude Code loading the Antigravity files, whose tool names it can't use. `aos install` copies them to `~/.claude/agents/` for git installs.
